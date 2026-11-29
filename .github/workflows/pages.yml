@@ -23,6 +23,11 @@ jobs:
           unzip -q juggi-web.zip -d site
           sed -i "s|flutter_bootstrap.js|flutter_bootstrap.js?build=$GITHUB_SHA|g" site/index.html
           sed -i "s|main.dart.js|main.dart.js?build=$GITHUB_SHA|g" site/flutter_bootstrap.js
+          sed -i "s|mobile_speech.js|mobile_speech.js?build=$GITHUB_SHA|g" site/index.html
+          mkdir -p site/speech
+          curl --fail --silent --show-error --location --retry 2 --max-time 180 'https://cdn.jsdelivr.net/npm/vosk-browser@0.0.8/dist/vosk.js' -o site/speech/vosk.js
+          curl --fail --silent --show-error --location --retry 2 --max-time 180 "https://huggingface.co/Andesprit/vosk-small/resolve/main/vosk-model-small-en-us-0.15.tar.gz?download=true&run=$GITHUB_RUN_ID" -o site/speech/english.tar.gz
+          echo '35c339de572da3fb8a52d6b8267c282df683f370d36a9f7a661cd447e15594dc  site/speech/english.tar.gz' | sha256sum --check
           cat > site/flutter_service_worker.js <<'EOF'
           self.addEventListener('install', () => self.skipWaiting());
           self.addEventListener('activate', event => event.waitUntil(self.registration.unregister()));
