@@ -24,10 +24,36 @@ jobs:
           sed -i "s|flutter_bootstrap.js|flutter_bootstrap.js?build=$GITHUB_SHA|g" site/index.html
           sed -i "s|main.dart.js|main.dart.js?build=$GITHUB_SHA|g" site/flutter_bootstrap.js
           sed -i "s|mobile_speech.js|mobile_speech.js?build=$GITHUB_SHA|g" site/index.html
+          cp site/index.html site/publish-task.html
           mkdir -p site/speech
-          curl --fail --silent --show-error --location --retry 2 --max-time 180 'https://cdn.jsdelivr.net/npm/vosk-browser@0.0.8/dist/vosk.js' -o site/speech/vosk.js
-          curl --fail --silent --show-error --location --retry 2 --max-time 180 "https://huggingface.co/Andesprit/vosk-small/resolve/main/vosk-model-small-en-us-0.15.tar.gz?download=true&run=$GITHUB_RUN_ID" -o site/speech/english.tar.gz
-          echo '35c339de572da3fb8a52d6b8267c282df683f370d36a9f7a661cd447e15594dc  site/speech/english.tar.gz' | sha256sum --check
+          fetch() {
+            local target="$1"
+            shift
+            for url in "$@"; do
+              if curl --fail --silent --show-error --location --max-time 90 "$url" -o "$target.tmp"; then
+                mv "$target.tmp" "$target"
+                return 0
+              fi
+            done
+            rm -f "$target.tmp"
+            return 1
+          }
+          if ! fetch site/speech/vosk.js \
+            'https://cdn.jsdelivr.net/npm/vosk-browser@0.0.8/dist/vosk.js' \
+            'https://msabuj2022.github.io/juggi-demo/speech/vosk.js'; then
+            sed -i "s|asset('vosk.js')|'https://cdn.jsdelivr.net/npm/vosk-browser@0.0.8/dist/vosk.js'|" site/mobile_speech.js
+          fi
+          model_url='https://huggingface.co/Andesprit/vosk-small/resolve/main/vosk-model-small-en-us-0.15.tar.gz?download=true'
+          checksum='35c339de572da3fb8a52d6b8267c282df683f370d36a9f7a661cd447e15594dc'
+          for url in 'https://msabuj2022.github.io/juggi-demo/speech/english.tar.gz' "$model_url"; do
+            if fetch site/speech/english.tar.gz "$url" && echo "$checksum  site/speech/english.tar.gz" | sha256sum --check; then
+              break
+            fi
+            rm -f site/speech/english.tar.gz
+          done
+          if [ ! -f site/speech/english.tar.gz ]; then
+            echo '::warning::The optional speech model could not be staged. Android voice may be unavailable.'
+          fi
           cat > site/flutter_service_worker.js <<'EOF'
           self.addEventListener('install', () => self.skipWaiting());
           self.addEventListener('activate', event => event.waitUntil(self.registration.unregister()));
